@@ -26,6 +26,20 @@ const roman=y=>{let n=Number(y),out='';for(const [v,s] of [[1000,'M'],[900,'CM']
 function get(k){try{return localStorage.getItem('murekkep-'+k)||''}catch{return ''}}
 function put(k,v){try{localStorage.setItem('murekkep-'+k,v)}catch{}}
 let db,entries=[],owner=get('owner'),stage=owner?'contents':'intro',year=today().slice(0,4),idx=0,chosen='baski',photo='',editing=null,coverDraft=owner;
+let engine=get('engine')||'local',byteStatus={available:false,remaining:0};
+async function checkEngine(){
+ try{
+  if(location.protocol==='file:')throw new Error('Sunucu gerekli');
+  const r=await fetch('/api/status');if(!r.ok)throw new Error('Sunucu bulunamadı');
+  byteStatus=await r.json();
+  if(!get('engine')&&byteStatus.available)engine='byteplus';
+ }catch{byteStatus={available:false,remaining:0}}
+ updateEngineHint();
+}
+function updateEngineHint(){
+ $('engineStatus').textContent=byteStatus.available?'Yerel istek sınırında kalan: '+byteStatus.remaining+' · BytePlus hesabındaki kota ayrıca geçerlidir.':'BytePlus etkin değil. Siteyi serve.js ile çalıştırıp sunucu ayarlarını tamamla.';
+ $('engineHint').textContent=engine==='byteplus'&&byteStatus.available?'Seedream 4.5 seçili. Çiz düğmesi fotoğrafını BytePlus’a gönderir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+}
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
 async function refresh(){entries=(await req(store('readonly').getAll())).sort((a,b)=>a.tarih.localeCompare(b.tarih)||a.id-b.id)}
@@ -45,7 +59,7 @@ function intro(){
  $('introNext').onclick=()=>{stage='privacy';render();turn(1)};$('skipIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function privacy(){
- right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Yapay zekâ seçeneğini kullanırsan fotoğrafın çizim için Google’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
+ right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Seedream seçersen fotoğrafın çizim için BytePlus’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
  $('backIntro').onclick=()=>{stage='intro';render()};$('finishIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function coverPage(){
@@ -120,7 +134,7 @@ function openEditor(e=null){
  $('subject').value=e?.konu||'';$('place').value=e?.yer||'';$('tags').value=e?.etiket||'';$('note').value=e?.not||'';$('writing').value=e?.yazi||'hand';
  $('file').value=$('camFile').value='';$('preview').hidden=true;$('preview').removeAttribute('src');$('uploadText').textContent='Bir anını seç';
  $('uploadArea').hidden=!!e;$('styleArea').hidden=!!e;$('save').textContent=e?'Değişiklikleri kaydet':'Çiz ve kaydet';
- $('editStatus').textContent='';selectStyle(e?.stil||'baski');$('editor').showModal();
+ $('editStatus').textContent='';updateEngineHint();selectStyle(e?.stil||'baski');$('editor').showModal();
 }
 $('pick').onclick=()=>$('file').click();$('camera').onclick=()=>$('camFile').click();
 function imageFrom(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Fotoğraf açılamadı. JPG veya PNG dene.'));i.src=src})}
@@ -157,16 +171,12 @@ function filter(c,style){
 }
 async function generate(){
  const i=await imageFrom(photo),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);
- const key=get('api');if(!key){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
- const prompts={baski:'hand-pulled letterpress ink print, cross-hatching on cream paper',kalem:'colored pencil field sketch on paper',gogh:'oil painting in the manner of Vincent van Gogh, swirling brushstrokes',sanguin:'Renaissance red chalk study on aged paper'};
- const model=get('model')||'gemini-2.5-flash-image';
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
-  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-  body:JSON.stringify({contents:[{parts:[{text:'Redraw this photo as '+prompts[chosen]+'. Preserve composition and recognizable subjects. No text or border.'},{inline_data:{mime_type:'image/jpeg',data:photo.split(',')[1]}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}})
- });
- const j=await r.json();if(!r.ok)throw new Error(j.error?.message||'AI servisi hata verdi.');
- const d=j.candidates?.[0]?.content?.parts?.map(p=>p.inlineData).find(Boolean);if(!d)throw new Error('Model çizim döndürmedi.');
- return 'data:'+d.mimeType+';base64,'+d.data
+ if(engine!=='byteplus'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
+ if(!byteStatus.available)throw new Error('BytePlus etkin değil. Ayarlardan çizim yöntemini kontrol et.');
+ const r=await fetch('/api/seedream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
+ const j=await r.json();await checkEngine();
+ if(!r.ok||!j.image)throw new Error(j.error||'Seedream çizim döndürmedi.');
+ return j.image
 }
 $('save').onclick=async()=>{
  if(!db){$('editStatus').textContent='Yerel kayıt kullanılamıyor.';return}
@@ -189,10 +199,11 @@ $('deleteEntry').onclick=async()=>{
 };
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}
 $('settingsBtn').onclick=()=>{
- $('ownerSetting').value=owner;$('api').value=get('api');$('model').value=get('model')||'gemini-2.5-flash-image';$('settingsStatus').textContent='';$('settings').showModal()
+ $('ownerSetting').value=owner;$('engine').value=engine;$('settingsStatus').textContent='';updateEngineHint();$('settings').showModal()
 };
 $('saveSettings').onclick=()=>{
- owner=$('ownerSetting').value.trim();put('owner',owner);put('api',$('api').value.trim());put('model',$('model').value.trim());
+ if($('engine').value==='byteplus'&&!byteStatus.available){$('settingsStatus').textContent='BytePlus henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
+ owner=$('ownerSetting').value.trim();put('owner',owner);engine=$('engine').value;put('engine',engine);
  if(!owner)stage='intro';else if(['intro','privacy','cover'].includes(stage))stage='contents';
  $('settings').close();render();setStatus('Ayarlar kaydedildi.')
 };
@@ -224,3 +235,4 @@ req(open).then(async d=>{
  db=d;await refresh();if(entries.length&&owner){year=entries.at(-1).tarih.slice(0,4);stage='contents'}render()
 }).catch(()=>{render();setStatus('Tarayıcı yerel kayda izin vermiyor. IndexedDB erişimini kontrol et.')});
 render();
+checkEngine();
