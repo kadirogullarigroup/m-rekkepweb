@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mürekkep — Anı Defteri</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="seal" id="brandSeal"></div><div><strong>Mürekkep</strong><small>Kişisel anı defteri</small></div></div>
+  <div class="tools"><button class="tool" id="shelfBtn" title="Defter rafı" aria-label="Defter rafı"></button><button class="tool" id="settingsBtn" title="Ayarlar" aria-label="Ayarlar"></button></div>
+</header>
+<main class="workspace">
+  <div class="heading"><span class="eyebrow"><i class="dot"></i><span id="volumeLabel">Defter hazırlığı</span></span><span class="edition" id="edition"></span></div>
+  <div class="book" id="book" aria-label="Anı defteri"><section class="sheet left" id="left"></section><section class="sheet right" id="right"></section></div>
+  <nav class="book-nav" aria-label="Sayfa gezintisi"><button class="navbtn" id="prev"></button><div class="position" id="position"></div><button class="navbtn" id="next"></button></nav>
+  <p class="footnote">← → ile sayfaları çevirebilirsin · Anıların bu tarayıcıda saklanır.</p>
+  <div id="status" role="status"></div>
+</main>
+<dialog id="editor">
+  <div class="dialog-head"><h2 id="editorTitle">Yeni sayfa</h2><button class="close" data-close="editor" aria-label="Kapat">×</button></div>
+  <div class="rule"></div>
+  <div class="field"><label for="date">Tarih</label><input type="date" id="date" required></div>
+  <div id="uploadArea" class="upload">
+    <div id="uploadIcon"></div><span class="hint" id="uploadText">Bir anını seç</span>
+    <img id="preview" hidden alt="Seçilen fotoğraf">
+    <div class="upload-actions"><button class="secondary" id="pick">Fotoğraf seç</button><button class="secondary" id="camera">Şimdi çek</button></div>
+    <input type="file" id="file" accept="image/*" hidden><input type="file" id="camFile" accept="image/*" capture="environment" hidden>
+  </div>
+  <div id="styleArea"><div class="label">Mürekkep</div><div class="style-options" id="styleOptions"></div><p class="hint">Her sayfa için bir stil seç. API anahtarı yoksa yerel filtre uygulanır.</p></div>
+  <div class="field"><label for="subject">Konu</label><input id="subject" placeholder="Bugünün anısı"></div>
+  <div class="form-grid"><div class="field"><label for="place">Yer</label><input id="place" placeholder="İsteğe bağlı"></div><div class="field"><label for="tags">Etiketler</label><input id="tags" placeholder="aile / gezi"></div></div>
+  <button class="textbtn" id="locate">Konumumu ekle</button>
+  <div class="field"><label for="note">Bir satır</label><textarea id="note" rows="3" placeholder="Boş bırakabilirsin…"></textarea></div>
+  <div class="field"><label for="writing">Yazı biçimi</label><select id="writing"><option value="hand">Dolma kalem</option><option value="serif">Kurşun kalem</option><option value="type">Daktilo</option></select></div>
+  <p class="hint" id="editStatus" role="status"></p>
+  <div class="dialog-actions"><button class="secondary" data-close="editor">Vazgeç</button><button class="primary" id="save">Çiz ve kaydet</button></div>
+</dialog>
+<dialog id="settings">
+  <div class="dialog-head"><h2>Ayarlar ve yedek</h2><button class="close" data-close="settings" aria-label="Kapat">×</button></div>
+  <div class="rule"></div>
+  <div class="field"><label for="ownerSetting">Kapaktaki adın</label><input id="ownerSetting" maxlength="30"></div>
+  <div class="field"><label for="api">Gemini API anahtarı (isteğe bağlı)</label><input id="api" type="password" autocomplete="off" placeholder="Boşsa yerel filtre kullanılır"></div>
+  <div class="field"><label for="model">Görsel modeli</label><input id="model" placeholder="Model adı"></div>
+  <p class="hint">AI kullanırsan fotoğrafın Google'a gönderilir. Anahtar yalnızca bu tarayıcıda saklanır. Yerel filtre fotoğrafı dışarı göndermez.</p>
+  <div class="rule"></div>
+  <div class="dialog-actions"><button class="secondary" id="backup">Yedek indir</button><button class="secondary" id="restore">Yedek yükle</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="primary" id="saveSettings">Kaydet</button></div>
+  <p class="hint" id="settingsStatus" role="status"></p>
+</dialog>
+<dialog id="shelf"><div class="dialog-head"><h2>Defter rafı</h2><button class="close" data-close="shelf" aria-label="Kapat">×</button></div><div class="rule"></div><div id="shelfList" class="shelf-list"></div></dialog>
+<dialog id="confirm"><div class="dialog-head"><h2>Sayfayı yırt?</h2><button class="close" data-close="confirm" aria-label="Kapat">×</button></div><p>Bu sayfa defterinden kalıcı olarak silinecek.</p><div class="dialog-actions"><button class="secondary" data-close="confirm">Vazgeç</button><button class="primary" id="deleteEntry">Sil</button></div></dialog>
+</body>
+</html>
