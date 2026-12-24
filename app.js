@@ -37,7 +37,7 @@ async function checkEngine(){
  updateEngineHint();
 }
 function updateEngineHint(){
- $('engineStatus').textContent=byteStatus.available?'Yerel istek sınırında kalan: '+byteStatus.remaining+' · BytePlus hesabındaki kota ayrıca geçerlidir.':'BytePlus etkin değil. Siteyi serve.js ile çalıştırıp sunucu ayarlarını tamamla.';
+ $('engineStatus').textContent=byteStatus.available?'Tanımlı istek sınırında kalan: '+byteStatus.remaining+' · BytePlus hesabındaki kota ayrıca geçerlidir.':'BytePlus etkin değil. Vercel ortam ayarlarını ve kullanım sayacını kontrol et.';
  $('engineHint').textContent=engine==='byteplus'&&byteStatus.available?'Seedream 4.5 seçili. Çiz düğmesi fotoğrafını BytePlus’a gönderir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
@@ -146,7 +146,10 @@ async function canvasFrom(file){
 }
 async function loadPhoto(f){
  if(!f)return;
- try{const c=await canvasFrom(f);photo=c.toDataURL('image/jpeg',.92);$('preview').src=photo;$('preview').hidden=false;$('uploadText').textContent='Fotoğraf hazır';$('editStatus').textContent=''}
+ try{const c=await canvasFrom(f);photo=c.toDataURL('image/jpeg',.92);
+  for(const quality of [.8,.65,.5]){if(photo.length<3800000)break;photo=c.toDataURL('image/jpeg',quality)}
+  if(photo.length>=3800000)throw new Error('Fotoğraf çok büyük. Daha küçük bir fotoğraf seç.');
+  $('preview').src=photo;$('preview').hidden=false;$('uploadText').textContent='Fotoğraf hazır';$('editStatus').textContent=''}
  catch(e){$('editStatus').textContent=e.message}
 }
 $('file').onchange=e=>loadPhoto(e.target.files[0]);$('camFile').onchange=e=>loadPhoto(e.target.files[0]);

@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/seedream.js": {
+      "maxDuration": 120
+    }
+  }
+}
