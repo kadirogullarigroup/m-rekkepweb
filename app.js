@@ -103,7 +103,33 @@ function render(){
  $('prev').disabled=stage==='intro'||stage==='contents';$('next').disabled=stage==='cover';
  document.querySelectorAll('.sheet').forEach(e=>{e.classList.remove('fade');void e.offsetWidth;e.classList.add('fade')});
 }
+function leafCopy(el){const c=el.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));c.classList.remove('fade','mobile-hide','turn-forward','turn-back');return c}
+function place(node,el){Object.assign(node.style,{position:'absolute',left:el.offsetLeft+'px',top:el.offsetTop+'px',width:el.offsetWidth+'px',height:el.offsetHeight+'px',margin:0,overflow:'hidden'})}
+let flipping=false;
 function step(d){
+ if(flipping)return;
+ const book=$('book'),mobile=matchMedia('(max-width:700px)').matches,shown=()=>left.classList.contains('mobile-hide')?right:left;
+ const before=mobile?shown():(d>0?right:left),other=d>0?left:right;
+ const oldFront=leafCopy(before),oldStill=mobile?null:leafCopy(other),oldHtml=left.innerHTML+right.innerHTML,was=stage+idx;
+ move(d);
+ if(stage+idx===was&&left.innerHTML+right.innerHTML===oldHtml||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ flipping=true;
+ [left,right].forEach(e=>e.classList.remove('fade'));
+ const target=mobile?shown():(d>0?right:left),landing=mobile?target:other;
+ const leaf=document.createElement('div');leaf.className='leaf';place(leaf,target);
+ leaf.style.transformOrigin=(mobile||d>0?'left':'right')+' center';
+ const front=mobile&&d<0?leafCopy(target):oldFront;front.classList.add('face');leaf.append(front);
+ const extra=[leaf];
+ if(!mobile){
+  const back=leafCopy(landing);back.classList.add('face','back');leaf.append(back);
+  place(oldStill,landing);oldStill.classList.add('still');extra.push(oldStill);
+ }else if(d<0){oldFront.classList.add('still');place(oldFront,target);extra.push(oldFront)}
+ book.append(...extra);
+ const end=mobile?-120:(d>0?-180:180),frames=[{transform:'perspective(1800px) rotateY(0deg)',filter:'brightness(1)'},{filter:'brightness(.82)',offset:.5},{transform:'perspective(1800px) rotateY('+end+'deg)',filter:'brightness(1)'}];
+ const a=leaf.animate(frames,{duration:800,easing:'cubic-bezier(.45,.05,.3,1)',direction:mobile&&d<0?'reverse':'normal',fill:'forwards'});
+ a.onfinish=a.oncancel=()=>{extra.forEach(n=>n.remove());flipping=false};
+}
+function move(d){
  if(stage==='intro'&&d>0)stage='privacy';
  else if(stage==='privacy')stage=d>0?'cover':'intro';
  else if(stage==='cover'&&d<0)stage='privacy';
@@ -113,7 +139,7 @@ function step(d){
   else if(d>0&&idx===volume().length-1){openEditor();return}
   else idx=Math.max(0,Math.min(volume().length-1,idx+d));
  }
- render();turn(d);if(stage==='cover')$('coverName').focus();
+ render();if(stage==='cover')$('coverName').focus();
 }
 function turn(d){
  const page=matchMedia('(max-width:700px)').matches?(left.classList.contains('mobile-hide')?right:left):(d>0?right:left);
@@ -189,9 +215,9 @@ $('save').onclick=async()=>{
  if(!$('date').value||(!editing&&!photo)){$('editStatus').textContent='Tarih ve fotoğraf seç.';return}
  $('save').disabled=true;$('editStatus').textContent=editing?'Kaydediliyor…':'Çizim hazırlanıyor…';
  try{
-  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate(),orijinal:editing?editing.orijinal:photo};
+  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate(),orijinal:editing?editing.orijinal:photo,upd:Date.now()};
   await req(store('readwrite').put(data));await refresh();year=data.tarih.slice(0,4);idx=volume().findIndex(e=>e.id===data.id);stage='entry';
-  $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render()
+  $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render();syncAll()
  }catch(e){$('editStatus').textContent='Kaydedilemedi: '+e.message}finally{$('save').disabled=false}
 };
 $('locate').onclick=()=>{
@@ -200,7 +226,7 @@ $('locate').onclick=()=>{
  navigator.geolocation.getCurrentPosition(p=>{$('place').value=p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4);$('editStatus').textContent='Konum eklendi.'},()=>{$('editStatus').textContent='Konum izni verilmedi veya konum alınamadı.'},{timeout:8000})
 };
 $('deleteEntry').onclick=async()=>{
- try{if(!editing)return;await req(store('readwrite').delete(editing.id));await refresh();idx=Math.max(0,idx-1);stage=volume().length?'entry':'contents';editing=null;$('confirm').close();setStatus('Sayfa silindi.');render()}
+ try{if(!editing)return;await cloud('del',{id:editing.id});await req(store('readwrite').delete(editing.id));await refresh();idx=Math.max(0,idx-1);stage=volume().length?'entry':'contents';editing=null;$('confirm').close();setStatus('Sayfa silindi.');render()}
  catch(e){setStatus(e.message)}
 };
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}
@@ -209,7 +235,7 @@ $('settingsBtn').onclick=()=>{
 };
 $('saveSettings').onclick=()=>{
  if($('engine').value==='flux'&&!fluxStatus.available){$('settingsStatus').textContent='FLUX henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
- owner=$('ownerSetting').value.trim();put('owner',owner);engine=$('engine').value;put('engine',engine);
+ owner=$('ownerSetting').value.trim();put('owner',owner);if(owner)cloud('owner',{owner}).catch(e=>setStatus(e.message));engine=$('engine').value;put('engine',engine);
  if(!owner)stage='intro';else if(['intro','privacy','cover'].includes(stage))stage='contents';
  $('settings').close();render();setStatus('Ayarlar kaydedildi.')
 };
@@ -242,10 +268,56 @@ $('shelfBtn').onclick=()=>{
  $('shelfList').querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{year=b.dataset.year;stage=owner?'contents':'intro';$('shelf').close();render()});$('shelf').showModal()
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
+async function cloud(action,body={}){
+ const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Ortak deftere bağlanılamadı.');
+ return j;
+}
+async function small(u){
+ if(typeof u!=='string'||u.length<700000)return u;
+ const i=await imageFrom(u),k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');
+ c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+ return c.toDataURL('image/jpeg',.82);
+}
+async function shrink(e){const o={...e,resim:await small(e.resim)};if(e.orijinal)o.orijinal=await small(e.orijinal);return o}
+let syncing=false,again=false;
+async function syncAll(){
+ if(!db)return;
+ if(syncing){again=true;return}
+ syncing=true;
+ try{
+  const {v,owner:shared}=await cloud('list');let changed=false;
+  const local=new Map((await req(store('readonly').getAll())).map(e=>[String(e.id),e]));
+  for(const [id,e] of local){
+   if(v[id]==='x'){await req(store('readwrite').delete(e.id));changed=true}
+   else if(!(id in v)||(e.upd||0)>Number(v[id]))await cloud('put',{id:e.id,entry:await shrink(e)});
+  }
+  for(const id in v){
+   if(v[id]==='x')continue;
+   const e=local.get(id);
+   if(e&&(e.upd||0)>=Number(v[id]))continue;
+   const {entry}=await cloud('get',{id});
+   if(entry){await req(store('readwrite').put(entry));changed=true}
+  }
+  if(shared&&shared!==owner){owner=shared;put('owner',owner);changed=true}
+  else if(!shared&&owner)await cloud('owner',{owner});
+  if(changed&&!document.querySelector('dialog[open]')&&stage!=='cover'){
+   await refresh();
+   if(stage==='intro'&&owner){stage='contents';year=(entries.at(-1)?.tarih||today()).slice(0,4)}
+   idx=Math.max(0,Math.min(idx,volume().length-1));
+   if(stage==='entry'&&!volume().length)stage='contents';
+   render();
+  }else if(changed)await refresh();
+ }catch(e){setStatus('Eşitlenemedi: '+e.message)}
+ finally{syncing=false;if(again){again=false;syncAll()}}
+}
+setInterval(()=>{if(!document.hidden)syncAll()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncAll()});
 const open=indexedDB.open('murekkep',1);
 open.onupgradeneeded=()=>open.result.createObjectStore('s',{keyPath:'id'});
 req(open).then(async d=>{
- db=d;await refresh();if(entries.length&&owner){year=entries.at(-1).tarih.slice(0,4);stage='contents'}render()
+ db=d;await refresh();if(entries.length&&owner){year=entries.at(-1).tarih.slice(0,4);stage='contents'}render();syncAll()
 }).catch(()=>{render();setStatus('Tarayıcı yerel kayda izin vermiyor. IndexedDB erişimini kontrol et.')});
 render();
 checkEngine();
