@@ -32,13 +32,12 @@ async function checkEngine(){
   if(location.protocol==='file:')throw new Error('Sunucu gerekli');
   const r=await fetch('/api/gemini-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
   geminiStatus=await r.json();
-  if(!get('engine')&&geminiStatus.available)engine='gemini';
  }catch{geminiStatus={available:false,remaining:0}}
  updateEngineHint();
 }
 function updateEngineHint(){
  $('engineStatus').textContent=geminiStatus.available?'Tanımlı istek sınırında kalan: '+geminiStatus.remaining+' · Google hesabındaki kota ayrıca geçerlidir.':'Gemini etkin değil. Sunucu ayarlarını ve kullanım sayacını kontrol et.';
- $('engineHint').textContent=engine==='gemini'&&geminiStatus.available?'Gemini seçili. Çiz düğmesi fotoğrafını Google’a gönderir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+ $('engineHint').textContent=engine==='gemini'?'Gemini renk analizi seçili. Fotoğraf analiz için Google’a gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
@@ -179,8 +178,14 @@ async function generate(){
  if(!geminiStatus.available)throw new Error('Gemini etkin değil. Ayarlardan çizim yöntemini kontrol et.');
  const r=await fetch('/api/gemini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
  const j=await r.json();await checkEngine();
- if(!r.ok||!j.image)throw new Error(j.error||'Gemini çizim döndürmedi.');
- return j.image
+ if(!r.ok||!j.settings)throw new Error(j.error||'Gemini analiz döndürmedi.');
+ const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),v=im.data;
+ const {saturation,contrast,warmth}=j.settings;
+ for(let p=0;p<v.length;p+=4){
+  const g=.3*v[p]+.59*v[p+1]+.11*v[p+2];
+  for(let k=0;k<3;k++)v[p+k]=((g+(v[p+k]-g)*saturation)-128)*contrast+128+(k===0?warmth:k===2?-warmth:0);
+ }
+ x.putImageData(im,0,0);filter(c,chosen);return c.toDataURL('image/jpeg',.91)
 }
 $('save').onclick=async()=>{
  if(!db){$('editStatus').textContent='Yerel kayıt kullanılamıyor.';return}

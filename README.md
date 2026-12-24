@@ -1,27 +1,15 @@
 # Mürekkep
 
-Kişisel anı defteri. Fotoğraflar seçilen mürekkep stiliyle çizime dönüştürülür. Başlık, yer, etiket ve not kullanıcı tarafından yazılır. Kayıtlar tarayıcının IndexedDB alanında saklanır. Cihaz değiştirirken Ayarlar → Yedek indir / Yedek yükle kullanılır.
+Kişisel anı defteri. Gemini Flash-Lite fotoğrafı analiz ederek renk, kontrast ve sıcaklık ayarları önerir. Çizim filtresi tarayıcıda uygulanır. Nano Banana kullanılmaz. Bu yöntem fotoğrafı yeni bir sahne olarak üretmez.
 
-## Gemini ile Vercel
+## Vercel
 
-Vercel projesinde Settings → Environment Variables bölümüne Production için şu değerleri ekle.
+Production ortamında `GEMINI_API_KEY`, `GEMINI_REQUEST_LIMIT`, `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` tanımlanır. İstek sınırı toplam deneme sayısıdır, en fazla 200. Sıfır sınırı Gemini'yi kapatır. Google'ın gerçek kotası ayrıca geçerlidir.
 
-| Değişken | Değer |
-|---|---|
-| `GEMINI_API_KEY` | Google AI Studio API anahtarın |
-| `GEMINI_REQUEST_LIMIT` | Toplam istek üst sınırı. Varsayılan 0, en fazla 200 |
-| `UPSTASH_REDIS_REST_URL` | Upstash REST URL |
-| `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token |
-| `GEMINI_IMAGE_MODEL` | İsteğe bağlı. Varsayılan `gemini-3.1-flash-lite-image` |
+Değişkenleri kaydettikten sonra yeniden dağıt. Ayarlar → Çizim yöntemi → Gemini Flash-Lite + yerel çizim seç. Fotoğraf analiz için Google'a gönderilir. Ücretsiz katmanda kullanım sınırları vardır. Ücretli katmanda maliyet oluşabilir.
 
-**Önemli:** Gemini görsel üretimi ücretli olabilir. Google'ın güncel fiyatlarını https://ai.google.dev/gemini-api/docs/pricing adresinden kontrol et. Sıfır harcama istiyorsan sınırı 0 bırak ve yerel filtreyi kullan. Pozitif sınır ücret doğmasını önlemez. Sayaç başarısız denemeleri de sayar ve Google faturasını göstermez. Herkese açık siteyi ziyaret edenler de sınırı tüketebilir.
+Defter kayıtları tarayıcıda saklanır. Cihaz değiştirirken Ayarlar → Yedek indir / Yedek yükle kullan.
 
-Değişkenleri ekledikten sonra yeniden dağıt. `/api/gemini-status` yapılandırılmış sayacı gösterir. Ayarlar → Çizim yöntemi → Gemini Nano Banana seçip kaydet. Gemini seçildiğinde fotoğraf çizim için Google'a gönderilir.
+## Yerel çalışma
 
-Anahtarları kaynak dosyalara veya sohbet mesajlarına koyma. Eski BytePlus uçları geriye uyumluluk için duruyor. Gemini bunları kullanmaz.
-
-## Yerel çalıştırma
-
-Node.js 18 veya üzeri ile `node serve.js` çalıştır. `http://127.0.0.1:8765` adresini aç. Gemini için aynı ortam değişkenlerinin sunucu oturumunda tanımlı olması gerekir.
-
-Testler `node --test tests/*.test.cjs` ile çalıştırılır. Testler gerçek API çağrısı yapmaz.
+Node.js 18+ ile `node serve.js` çalıştır. Testler `node --test tests/*.test.cjs` ile çalışır.
