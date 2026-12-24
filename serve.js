@@ -1,6 +1,7 @@
 const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
+const gemini=require('./lib/gemini.cjs');
 const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js'};
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const key=process.env.BYTEPLUS_API_KEY||'';
@@ -30,6 +31,11 @@ async function readBody(req){
 http.createServer(async(req,res)=>{
  const route=req.url.split('?')[0];
  try{
+  if(route==='/api/gemini-status'&&req.method==='GET')return json(res,200,await gemini.status());
+  if(route==='/api/gemini'&&req.method==='POST'){
+   const result=await gemini.generate(await readBody(req));
+   return json(res,result.code,result.image?{image:result.image}:{error:result.error});
+  }
   if(route==='/api/status'&&req.method==='GET'){
    const remaining=Math.max(0,limit-used());return json(res,200,{available:Boolean(key&&remaining>0),remaining})
   }

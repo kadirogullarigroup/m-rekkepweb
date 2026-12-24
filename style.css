@@ -32,3 +32,16 @@ dialog{border:1px solid #a58e6d;border-radius:10px;background:var(--paper);color
 @media(min-width:701px){.mobile-add{display:none}}
 @media(max-width:480px){.tool span{display:none}.tools{gap:6px}.brand small{font-size:8px}.seal{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){.turn-forward,.turn-back{animation:none}}
+.memory-page{min-width:0}
+.memory-page .page-meta{margin-bottom:14px;padding-right:20px}
+.memory-subject{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.memory-subject .hand{font-family:var(--hand);font-size:21px;line-height:1.4;overflow-wrap:anywhere}
+.memory-page .rule{margin:14px 0 18px}
+.memory-page .art-frame{padding:5px;margin:0 0 13px;background:transparent}
+.memory-page .art-frame img{width:100%;max-height:440px;object-fit:contain}
+.memory-details{font:12px/1.35 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;padding:0 5px}
+.memory-details>div:first-child{text-transform:uppercase}
+.memory-page p{white-space:pre-wrap;overflow-wrap:anywhere}
+.memory-type{font:14px/1.5 var(--mono)}
+.memory-actions{opacity:.8;margin-top:22px}
+@media(max-width:700px){.memory-page .art-frame img{max-height:none}.memory-subject .hand{font-size:19px}}

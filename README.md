@@ -1,37 +1,27 @@
 # Mürekkep
 
-Kişisel anı defteri. Node.js 18 veya üzeri ile çalışır.
+Kişisel anı defteri. Fotoğraflar seçilen mürekkep stiliyle çizime dönüştürülür. Başlık, yer, etiket ve not kullanıcı tarafından yazılır. Kayıtlar tarayıcının IndexedDB alanında saklanır. Cihaz değiştirirken Ayarlar → Yedek indir / Yedek yükle kullanılır.
 
-## Yerel açılış
+## Gemini ile Vercel
 
-PowerShell'de proje klasöründe `node serve.js` çalıştır. Tarayıcıda `http://127.0.0.1:8765` adresini aç. Bu haliyle yerel filtreler kullanılır.
+Vercel projesinde Settings → Environment Variables bölümüne Production için şu değerleri ekle.
 
-## Dola Seedream 4.5
+| Değişken | Değer |
+|---|---|
+| `GEMINI_API_KEY` | Google AI Studio API anahtarın |
+| `GEMINI_REQUEST_LIMIT` | Toplam istek üst sınırı. Varsayılan 0, en fazla 200 |
+| `UPSTASH_REDIS_REST_URL` | Upstash REST URL |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token |
+| `GEMINI_IMAGE_MODEL` | İsteğe bağlı. Varsayılan `gemini-3.1-flash-lite-image` |
 
-1. [BytePlus ModelArk](https://www.byteplus.com/en/product/modelark) hesabında Seedream 4.5 erişimini ve kalan ücretsiz deneme kotanı kontrol et.
-2. Sunucuyu başlatmadan önce aşağıdaki değişkenleri kendi bilgisayarında tanımla. Örnekteki 10 sayısını hesabında doğruladığın kalan ücretsiz görsel sayısını aşmayacak şekilde değiştir.
+**Önemli:** Gemini görsel üretimi ücretli olabilir. Google'ın güncel fiyatlarını https://ai.google.dev/gemini-api/docs/pricing adresinden kontrol et. Sıfır harcama istiyorsan sınırı 0 bırak ve yerel filtreyi kullan. Pozitif sınır ücret doğmasını önlemez. Sayaç başarısız denemeleri de sayar ve Google faturasını göstermez. Herkese açık siteyi ziyaret edenler de sınırı tüketebilir.
 
-```powershell
-$env:BYTEPLUS_API_KEY = "API_ANAHTARIN"
-$env:BYTEPLUS_REQUEST_LIMIT = "10"
-node serve.js
-```
+Değişkenleri ekledikten sonra yeniden dağıt. `/api/gemini-status` yapılandırılmış sayacı gösterir. Ayarlar → Çizim yöntemi → Gemini Nano Banana seçip kaydet. Gemini seçildiğinde fotoğraf çizim için Google'a gönderilir.
 
-3. Siteyi yeniden aç. Ayarlar → Çizim yöntemi bölümünde Dola Seedream 4.5 seçilebilir.
+Anahtarları kaynak dosyalara veya sohbet mesajlarına koyma. Eski BytePlus uçları geriye uyumluluk için duruyor. Gemini bunları kullanmaz.
 
-Yerel sınır en fazla 200 istektir. Başarısız istekler de sayılır. Sayaç `.seedream-usage.json` dosyasında tutulur. Bu sayaç BytePlus hesabındaki gerçek ücretsiz kotayı veya faturalandırmayı doğrulamaz. Kota başka yerde kullanılırsa ya da hesap ücretlendirmeye açıksa ücret doğabilir. Güncel koşulları [BytePlus fiyat sayfasından](https://www.byteplus.com/en/product/modelark/pricing) kontrol et.
+## Yerel çalıştırma
 
-Fotoğraf yalnızca Seedream seçilip Çiz ve kaydet düğmesine basıldığında BytePlus'a gönderilir. API anahtarı sunucu ortamında tutulur.
+Node.js 18 veya üzeri ile `node serve.js` çalıştır. `http://127.0.0.1:8765` adresini aç. Gemini için aynı ortam değişkenlerinin sunucu oturumunda tanımlı olması gerekir.
 
-## Mobil kullanım
-
-Telefonun web uygulamasının çalıştığı sunucuya erişebilmesi gerekir. Aynı yerel ağda denemek için sunucuyu aşağıdaki gibi başlatıp telefonda bilgisayarının yerel IP adresi ve 8765 portunu kullanabilirsin.
-
-```powershell
-$env:HOST = "0.0.0.0"
-node serve.js
-```
-
-BytePlus için yukarıdaki değişkenlerin aynı oturumda tanımlı olması gerekir. Bilgisayar açık kalmalıdır. İnternetten her yerden kullanım için uygulamanın bir sunucuda barındırılması gerekir. Bu sürüm herkese açık kullanım için bir yönetici girişi içermiyor. Yerel ağ dışına açık yayınlama, istek kotasının başkaları tarafından tüketilmesine yol açabilir.
-
-Defter kayıtları kullanılan tarayıcıya ve adrese bağlıdır. Adres veya cihaz değiştirirken Ayarlar → Yedek indir ve Yedek yükle seçeneklerini kullan.
+Testler `node --test tests/*.test.cjs` ile çalıştırılır. Testler gerçek API çağrısı yapmaz.

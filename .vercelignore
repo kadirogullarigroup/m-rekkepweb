@@ -1,0 +1,5 @@
+.env*
+.seedream-usage.json
+serve.js
+tests
+node_modules

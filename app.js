@@ -26,19 +26,19 @@ const roman=y=>{let n=Number(y),out='';for(const [v,s] of [[1000,'M'],[900,'CM']
 function get(k){try{return localStorage.getItem('murekkep-'+k)||''}catch{return ''}}
 function put(k,v){try{localStorage.setItem('murekkep-'+k,v)}catch{}}
 let db,entries=[],owner=get('owner'),stage=owner?'contents':'intro',year=today().slice(0,4),idx=0,chosen='baski',photo='',editing=null,coverDraft=owner;
-let engine=get('engine')||'local',byteStatus={available:false,remaining:0};
+let engine=get('engine')==='byteplus'?'gemini':get('engine')||'local',geminiStatus={available:false,remaining:0};
 async function checkEngine(){
  try{
   if(location.protocol==='file:')throw new Error('Sunucu gerekli');
-  const r=await fetch('/api/status');if(!r.ok)throw new Error('Sunucu bulunamadı');
-  byteStatus=await r.json();
-  if(!get('engine')&&byteStatus.available)engine='byteplus';
- }catch{byteStatus={available:false,remaining:0}}
+  const r=await fetch('/api/gemini-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
+  geminiStatus=await r.json();
+  if(!get('engine')&&geminiStatus.available)engine='gemini';
+ }catch{geminiStatus={available:false,remaining:0}}
  updateEngineHint();
 }
 function updateEngineHint(){
- $('engineStatus').textContent=byteStatus.available?'Tanımlı istek sınırında kalan: '+byteStatus.remaining+' · BytePlus hesabındaki kota ayrıca geçerlidir.':'BytePlus etkin değil. Vercel ortam ayarlarını ve kullanım sayacını kontrol et.';
- $('engineHint').textContent=engine==='byteplus'&&byteStatus.available?'Seedream 4.5 seçili. Çiz düğmesi fotoğrafını BytePlus’a gönderir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+ $('engineStatus').textContent=geminiStatus.available?'Tanımlı istek sınırında kalan: '+geminiStatus.remaining+' · Google hesabındaki kota ayrıca geçerlidir.':'Gemini etkin değil. Sunucu ayarlarını ve kullanım sayacını kontrol et.';
+ $('engineHint').textContent=engine==='gemini'&&geminiStatus.available?'Gemini seçili. Çiz düğmesi fotoğrafını Google’a gönderir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
@@ -59,7 +59,7 @@ function intro(){
  $('introNext').onclick=()=>{stage='privacy';render();turn(1)};$('skipIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function privacy(){
- right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Seedream seçersen fotoğrafın çizim için BytePlus’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
+ right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Gemini seçersen fotoğrafın çizim için Google’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
  $('backIntro').onclick=()=>{stage='intro';render()};$('finishIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function coverPage(){
@@ -78,7 +78,8 @@ function newPage(el){
  el.querySelector('[data-add]').onclick=()=>openEditor();
 }
 function entryPage(el,e,n,side){
- el.innerHTML=(side==='right'?ribbon():'')+meta(dateText(e.tarih),'№ '+String(n+1).padStart(2,'0'))+(e.konu?'<h2 class="hand">'+esc(e.konu)+'</h2>':'')+'<div class="rule"></div><div class="art-frame"><img src="'+esc(e.resim)+'" alt="'+esc(e.konu||'Anı çizimi')+'"></div>'+(e.yer||e.etiket?'<div class="entry-fields">'+(e.yer?'<span class="label">Yer</span><span>'+esc(e.yer)+'</span>':'')+(e.etiket?'<span class="label">Etiket</span><span>'+esc(e.etiket)+'</span>':'')+'</div>':'')+'<div class="rule"></div><p class="'+(e.yazi==='type'?'caption':e.yazi==='serif'?'':'hand')+'">'+esc(e.not)+'</p><div class="grow"></div><div class="page-footer"><span>'+esc(styles.find(s=>s.id===e.stil)?.name||'Mürekkep')+'</span><span>'+String(n+1).padStart(2,'0')+'</span></div><div class="page-action"><button class="textbtn" data-edit>Notu düzenle</button><button class="textbtn" data-download>İndir</button><button class="textbtn" data-delete>Sayfayı yırt</button></div>';
+ const details=[e.yer,e.adres,e.etiket,e.tarih.slice(0,4)].filter(Boolean).map(v=>'<div>'+esc(v)+'</div>').join('');
+ el.innerHTML=(side==='right'?ribbon():'')+'<article class="memory-page">'+meta(dateText(e.tarih))+(e.konu?'<div class="memory-subject"><span class="label">Konu</span><span class="hand">'+esc(e.konu)+'</span></div>':'')+'<div class="rule"></div><div class="art-frame"><img src="'+esc(e.resim)+'" alt="'+esc(e.konu||'Anı çizimi')+'"></div><div class="memory-details">'+details+'</div>'+(e.not?'<div class="rule"></div><p class="'+(e.yazi==='type'?'memory-type':e.yazi==='serif'?'':'hand')+'">'+esc(e.not)+'</p>':'')+'</article><div class="grow"></div><div class="page-action memory-actions"><button class="textbtn" data-edit>Notu düzenle</button><button class="textbtn" data-download>İndir</button><button class="textbtn" data-delete>Sayfayı yırt</button><span class="label">№ '+String(n+1).padStart(2,'0')+'</span></div>';
  el.querySelector('[data-edit]').onclick=()=>openEditor(e);
  el.querySelector('[data-download]').onclick=()=>download(e.resim,'murekkep-'+e.tarih+'.'+(e.resim.startsWith('data:image/png')?'png':'jpg'));
  el.querySelector('[data-delete]').onclick=()=>{editing=e;$('confirm').showModal()};
@@ -131,7 +132,7 @@ function selectStyle(id){
 function openEditor(e=null){
  editing=e;photo='';$('editorTitle').textContent=e?'Sayfayı düzenle':'Yeni sayfa';
  $('date').value=e?.tarih||today();$('date').disabled=!!e;
- $('subject').value=e?.konu||'';$('place').value=e?.yer||'';$('tags').value=e?.etiket||'';$('note').value=e?.not||'';$('writing').value=e?.yazi||'hand';
+ $('subject').value=e?.konu||'';$('place').value=e?.yer||'';$('address').value=e?.adres||'';$('tags').value=e?.etiket||'';$('note').value=e?.not||'';$('writing').value=e?.yazi||'hand';
  $('file').value=$('camFile').value='';$('preview').hidden=true;$('preview').removeAttribute('src');$('uploadText').textContent='Bir anını seç';
  $('uploadArea').hidden=!!e;$('styleArea').hidden=!!e;$('save').textContent=e?'Değişiklikleri kaydet':'Çiz ve kaydet';
  $('editStatus').textContent='';updateEngineHint();selectStyle(e?.stil||'baski');$('editor').showModal();
@@ -174,11 +175,11 @@ function filter(c,style){
 }
 async function generate(){
  const i=await imageFrom(photo),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);
- if(engine!=='byteplus'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
- if(!byteStatus.available)throw new Error('BytePlus etkin değil. Ayarlardan çizim yöntemini kontrol et.');
- const r=await fetch('/api/seedream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
+ if(engine!=='gemini'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
+ if(!geminiStatus.available)throw new Error('Gemini etkin değil. Ayarlardan çizim yöntemini kontrol et.');
+ const r=await fetch('/api/gemini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
  const j=await r.json();await checkEngine();
- if(!r.ok||!j.image)throw new Error(j.error||'Seedream çizim döndürmedi.');
+ if(!r.ok||!j.image)throw new Error(j.error||'Gemini çizim döndürmedi.');
  return j.image
 }
 $('save').onclick=async()=>{
@@ -186,7 +187,7 @@ $('save').onclick=async()=>{
  if(!$('date').value||(!editing&&!photo)){$('editStatus').textContent='Tarih ve fotoğraf seç.';return}
  $('save').disabled=true;$('editStatus').textContent=editing?'Kaydediliyor…':'Çizim hazırlanıyor…';
  try{
-  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate()};
+  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate()};
   await req(store('readwrite').put(data));await refresh();year=data.tarih.slice(0,4);idx=volume().findIndex(e=>e.id===data.id);stage='entry';
   $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render()
  }catch(e){$('editStatus').textContent='Kaydedilemedi: '+e.message}finally{$('save').disabled=false}
@@ -205,7 +206,7 @@ $('settingsBtn').onclick=()=>{
  $('ownerSetting').value=owner;$('engine').value=engine;$('settingsStatus').textContent='';updateEngineHint();$('settings').showModal()
 };
 $('saveSettings').onclick=()=>{
- if($('engine').value==='byteplus'&&!byteStatus.available){$('settingsStatus').textContent='BytePlus henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
+ if($('engine').value==='gemini'&&!geminiStatus.available){$('settingsStatus').textContent='Gemini henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
  owner=$('ownerSetting').value.trim();put('owner',owner);engine=$('engine').value;put('engine',engine);
  if(!owner)stage='intro';else if(['intro','privacy','cover'].includes(stage))stage='contents';
  $('settings').close();render();setStatus('Ayarlar kaydedildi.')

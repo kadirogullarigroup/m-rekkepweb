@@ -22,7 +22,7 @@
 <dialog id="editor">
   <div class="dialog-head"><h2 id="editorTitle">Yeni sayfa</h2><button class="close" data-close="editor" aria-label="Kapat">×</button></div>
   <div class="rule"></div>
-  <div class="field"><label for="date">Tarih</label><input type="date" id="date" required></div>
+  <div class="field"><label for="date">Bu anı hangi gün yaşandı?</label><input type="date" id="date" required></div>
   <div id="uploadArea" class="upload">
     <div id="uploadIcon"></div><span class="hint" id="uploadText">Bir anını seç</span>
     <img id="preview" hidden alt="Seçilen fotoğraf">
@@ -30,10 +30,12 @@
     <input type="file" id="file" accept="image/*" hidden><input type="file" id="camFile" accept="image/*" capture="environment" hidden>
   </div>
   <div id="styleArea"><div class="label">Mürekkep</div><div class="style-options" id="styleOptions"></div><p class="hint" id="engineHint">Her sayfa için bir stil seç.</p></div>
-  <div class="field"><label for="subject">Konu</label><input id="subject" placeholder="Bugünün anısı"></div>
-  <div class="form-grid"><div class="field"><label for="place">Yer</label><input id="place" placeholder="İsteğe bağlı"></div><div class="field"><label for="tags">Etiketler</label><input id="tags" placeholder="aile / gezi"></div></div>
+  <div class="field"><label for="subject">Bu anının konusu ne?</label><input id="subject" placeholder="Örn. Zeyd Asım ve kedisi"></div>
+  <div class="field"><label for="place">Neredeydin?</label><input id="place" placeholder="Örn. Bahçelievler Mh."></div>
+  <div class="field"><label for="address">Adres veya kapı numarası var mı?</label><input id="address" placeholder="Örn. No. 47 · isteğe bağlı"></div>
+  <div class="field"><label for="tags">Kimler vardı, başka neyi hatırlamak istersin?</label><input id="tags" placeholder="Örn. Naime teyzenin kedileri"></div>
   <button class="textbtn" id="locate">Konumumu ekle</button>
-  <div class="field"><label for="note">Bir satır</label><textarea id="note" rows="3" placeholder="Boş bırakabilirsin…"></textarea></div>
+  <div class="field"><label for="note">Bu an hakkında ne hissettin?</label><textarea id="note" rows="3" placeholder="Örn. Çok eğlendi · isteğe bağlı"></textarea></div>
   <div class="field"><label for="writing">Yazı biçimi</label><select id="writing"><option value="hand">Dolma kalem</option><option value="serif">Kurşun kalem</option><option value="type">Daktilo</option></select></div>
   <p class="hint" id="editStatus" role="status"></p>
   <div class="dialog-actions"><button class="secondary" data-close="editor">Vazgeç</button><button class="primary" id="save">Çiz ve kaydet</button></div>
@@ -42,9 +44,9 @@
   <div class="dialog-head"><h2>Ayarlar ve yedek</h2><button class="close" data-close="settings" aria-label="Kapat">×</button></div>
   <div class="rule"></div>
   <div class="field"><label for="ownerSetting">Kapaktaki adın</label><input id="ownerSetting" maxlength="30"></div>
-  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="byteplus">Dola Seedream 4.5</option></select></div>
-  <p class="hint" id="engineStatus">BytePlus bağlantısı kontrol ediliyor.</p>
-  <p class="hint">Seedream seçilirse fotoğrafın çizim için BytePlus'a gönderilir. Ücretsiz deneme kotasını BytePlus hesabında doğrula. Yerel sayaç gerçek hesap kotasını göremez.</p>
+  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="gemini">Gemini Nano Banana</option></select></div>
+  <p class="hint" id="engineStatus">Gemini bağlantısı kontrol ediliyor.</p>
+  <p class="hint">Gemini seçilirse fotoğrafın çizim için Google’a gönderilir. Görsel üretimi ücretli olabilir. Yerel sayaç gerçek hesap kotasını göremez.</p>
   <div class="rule"></div>
   <div class="dialog-actions"><button class="secondary" id="backup">Yedek indir</button><button class="secondary" id="restore">Yedek yükle</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="primary" id="saveSettings">Kaydet</button></div>
   <p class="hint" id="settingsStatus" role="status"></p>

@@ -1,5 +1,8 @@
 {
   "functions": {
+    "api/gemini.js": {
+      "maxDuration": 120
+    },
     "api/seedream.js": {
       "maxDuration": 120
     }

@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.vercel
+.seedream-usage.json
+node_modules
