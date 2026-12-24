@@ -22,7 +22,7 @@ a{color:var(--ink)}
 </head>
 <body>
 <main>
-<h1>Yönetici paneli</h1>
+<h1>Mürekkep girişi</h1>
 <form id="login">
   <label>Kullanıcı adı<input id="user" autocomplete="username" required></label>
   <label>Şifre<input id="pass" type="password" autocomplete="current-password" required></label>
@@ -59,7 +59,7 @@ async function open(){
   $('info').textContent=info?`Son yedek: ${new Date(info.date).toLocaleString('tr')} (${(info.size/1048576).toFixed(1)} MB)`:'Sunucuda henüz yedek yok.';
   say('');
 }
-$('login').onsubmit=run(async()=>{await api('login',{user:$('user').value,password:$('pass').value});$('pass').value='';await open()});
+$('login').onsubmit=run(async()=>{await api('login',{user:$('user').value,password:$('pass').value});$('pass').value='';if(location.search.includes('next=defter'))return location.replace('./');await open()});
 $('forgot').onclick=run(async()=>{
   if(!$('user').value)return say('Önce kullanıcı adını yaz.');
   await api('forgot',{user:$('user').value});say('Kullanıcı adı doğruysa sıfırlama e-postası gönderildi. Spam klasörüne de bak.');

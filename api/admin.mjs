@@ -30,7 +30,7 @@ async function limited(key, max, seconds) {
 }
 async function cookie(res, age) {
   const data = `${Date.now() + age * 1000}.${(await redis('GET', 'admin:ver')) || 0}`;
-  res.setHeader('Set-Cookie', `ms=${data}.${mac(data)}; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=${age}`);
+  res.setHeader('Set-Cookie', `ms=${data}.${mac(data)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${age}`);
 }
 async function loggedIn(req) {
   const [exp, ver, sig] = ((req.headers.cookie || '').match(/(?:^|; )ms=([^;]+)/)?.[1] || '').split('.');
