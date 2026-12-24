@@ -26,18 +26,18 @@ const roman=y=>{let n=Number(y),out='';for(const [v,s] of [[1000,'M'],[900,'CM']
 function get(k){try{return localStorage.getItem('murekkep-'+k)||''}catch{return ''}}
 function put(k,v){try{localStorage.setItem('murekkep-'+k,v)}catch{}}
 let db,entries=[],owner=get('owner'),stage=owner?'contents':'intro',year=today().slice(0,4),idx=0,chosen='baski',photo='',editing=null,coverDraft=owner;
-let engine=get('engine')==='byteplus'?'gemini':get('engine')||'local',geminiStatus={available:false,remaining:0};
+let engine=get('engine')==='local'?'local':'flux',fluxStatus={available:false,remaining:0};
 async function checkEngine(){
  try{
   if(location.protocol==='file:')throw new Error('Sunucu gerekli');
-  const r=await fetch('/api/gemini-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
-  geminiStatus=await r.json();
- }catch{geminiStatus={available:false,remaining:0}}
+  const r=await fetch('/api/flux-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
+  fluxStatus=await r.json();
+ }catch{fluxStatus={available:false,remaining:0}}
  updateEngineHint();
 }
 function updateEngineHint(){
- $('engineStatus').textContent=geminiStatus.available?'Tanımlı istek sınırında kalan: '+geminiStatus.remaining+' · Google hesabındaki kota ayrıca geçerlidir.':'Gemini etkin değil. Sunucu ayarlarını ve kullanım sayacını kontrol et.';
- $('engineHint').textContent=engine==='gemini'?'Gemini renk analizi seçili. Fotoğraf analiz için Google’a gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+ $('engineStatus').textContent=fluxStatus.available?'Bugünkü yerel sınırda kalan: '+fluxStatus.remaining+' · Cloudflare kotası ayrıca geçerlidir.':'FLUX etkin değil. Cloudflare ve kullanım sayacı ayarlarını kontrol et.';
+ $('engineHint').textContent=engine==='flux'?'FLUX 9B seçili. Fotoğraf çizim için Cloudflare’e gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
@@ -58,7 +58,7 @@ function intro(){
  $('introNext').onclick=()=>{stage='privacy';render();turn(1)};$('skipIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function privacy(){
- right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Gemini seçersen fotoğrafın çizim için Google’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
+ right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Gemini seçersen fotoğrafın analiz için Google’a gönderilir.</p><p>Yeni sayfalarda çizim ve fotoğrafın küçültülmüş bir kopyası saklanır. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
  $('backIntro').onclick=()=>{stage='intro';render()};$('finishIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function coverPage(){
@@ -174,25 +174,22 @@ function filter(c,style){
 }
 async function generate(){
  const i=await imageFrom(photo),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);
- if(engine!=='gemini'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
- if(!geminiStatus.available)throw new Error('Gemini etkin değil. Ayarlardan çizim yöntemini kontrol et.');
- const r=await fetch('/api/gemini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
+ if(engine!=='flux'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
+ if(!fluxStatus.available)throw new Error('FLUX etkin değil. Ayarlardan çizim yöntemini kontrol et.');
+ const small=document.createElement('canvas'),scale=Math.min(1,480/Math.max(i.width,i.height));
+ small.width=Math.max(1,Math.round(i.width*scale));small.height=Math.max(1,Math.round(i.height*scale));
+ small.getContext('2d').drawImage(i,0,0,small.width,small.height);
+ const r=await fetch('/api/flux',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:small.toDataURL('image/jpeg',.9),style:chosen,portrait:i.height>i.width})});
  const j=await r.json();await checkEngine();
- if(!r.ok||!j.settings)throw new Error(j.error||'Gemini analiz döndürmedi.');
- const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),v=im.data;
- const {saturation,contrast,warmth}=j.settings;
- for(let p=0;p<v.length;p+=4){
-  const g=.3*v[p]+.59*v[p+1]+.11*v[p+2];
-  for(let k=0;k<3;k++)v[p+k]=((g+(v[p+k]-g)*saturation)-128)*contrast+128+(k===0?warmth:k===2?-warmth:0);
- }
- x.putImageData(im,0,0);filter(c,chosen);return c.toDataURL('image/jpeg',.91)
+ if(!r.ok||!j.image)throw new Error(j.error||'FLUX görsel döndürmedi.');
+ return j.image
 }
 $('save').onclick=async()=>{
  if(!db){$('editStatus').textContent='Yerel kayıt kullanılamıyor.';return}
  if(!$('date').value||(!editing&&!photo)){$('editStatus').textContent='Tarih ve fotoğraf seç.';return}
  $('save').disabled=true;$('editStatus').textContent=editing?'Kaydediliyor…':'Çizim hazırlanıyor…';
  try{
-  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate()};
+  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate(),orijinal:editing?editing.orijinal:photo};
   await req(store('readwrite').put(data));await refresh();year=data.tarih.slice(0,4);idx=volume().findIndex(e=>e.id===data.id);stage='entry';
   $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render()
  }catch(e){$('editStatus').textContent='Kaydedilemedi: '+e.message}finally{$('save').disabled=false}
@@ -211,7 +208,7 @@ $('settingsBtn').onclick=()=>{
  $('ownerSetting').value=owner;$('engine').value=engine;$('settingsStatus').textContent='';updateEngineHint();$('settings').showModal()
 };
 $('saveSettings').onclick=()=>{
- if($('engine').value==='gemini'&&!geminiStatus.available){$('settingsStatus').textContent='Gemini henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
+ if($('engine').value==='flux'&&!fluxStatus.available){$('settingsStatus').textContent='FLUX henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
  owner=$('ownerSetting').value.trim();put('owner',owner);engine=$('engine').value;put('engine',engine);
  if(!owner)stage='intro';else if(['intro','privacy','cover'].includes(stage))stage='contents';
  $('settings').close();render();setStatus('Ayarlar kaydedildi.')

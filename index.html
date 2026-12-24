@@ -16,7 +16,7 @@
   <div class="heading"><span class="eyebrow"><i class="dot"></i><span id="volumeLabel">Defter hazırlığı</span></span><span class="edition" id="edition"></span></div>
   <div class="book" id="book" aria-label="Anı defteri"><section class="sheet left" id="left"></section><section class="sheet right" id="right"></section></div>
   <nav class="book-nav" aria-label="Sayfa gezintisi"><button class="navbtn" id="prev"></button><div class="position" id="position"></div><button class="navbtn" id="next"></button></nav>
-  <p class="footnote">← → ile sayfaları çevirebilirsin · Anıların bu tarayıcıda saklanır. · <a href="admin.html">Hesap ve çıkış</a></p>
+  <p class="footnote">← → ile sayfaları çevirebilirsin · Anıların bu tarayıcıda saklanır.</p>
   <div id="status" role="status"></div>
 </main>
 <dialog id="editor">
@@ -44,9 +44,9 @@
   <div class="dialog-head"><h2>Ayarlar ve yedek</h2><button class="close" data-close="settings" aria-label="Kapat">×</button></div>
   <div class="rule"></div>
   <div class="field"><label for="ownerSetting">Kapaktaki adın</label><input id="ownerSetting" maxlength="30"></div>
-  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="gemini">Gemini Flash-Lite + yerel çizim</option></select></div>
-  <p class="hint" id="engineStatus">Gemini bağlantısı kontrol ediliyor.</p>
-  <p class="hint">Gemini seçilirse fotoğrafın renk analizi için Google’a gönderilir. Çizim cihazında filtreyle hazırlanır. Google ücretsiz kullanım sınırları ayrıca geçerlidir.</p>
+  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="flux">Cloudflare FLUX 9B</option></select></div>
+  <p class="hint" id="engineStatus">FLUX bağlantısı kontrol ediliyor.</p>
+  <p class="hint">FLUX seçilirse fotoğrafın çizim için Cloudflare’e gönderilir. Günlük yerel sınır 5 denemedir. Cloudflare ücretsiz planda kal.</p>
   <div class="rule"></div>
   <div class="dialog-actions"><button class="secondary" id="backup">Yedek indir</button><button class="secondary" id="restore">Yedek yükle</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="primary" id="saveSettings">Kaydet</button></div>
   <p class="hint" id="settingsStatus" role="status"></p>
