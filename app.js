@@ -26,18 +26,18 @@ const roman=y=>{let n=Number(y),out='';for(const [v,s] of [[1000,'M'],[900,'CM']
 function get(k){try{return localStorage.getItem('murekkep-'+k)||''}catch{return ''}}
 function put(k,v){try{localStorage.setItem('murekkep-'+k,v)}catch{}}
 let db,entries=[],owner=get('owner'),stage=owner?'contents':'intro',year=today().slice(0,4),idx=0,chosen='baski',photo='',editing=null,coverDraft=owner;
-let engine=get('engine')||'byteplus',geminiStatus={available:false,remaining:0};
+let engine=get('engine')==='local'?'local':'flux',fluxStatus={available:false,remaining:0};
 async function checkEngine(){
  try{
   if(location.protocol==='file:')throw new Error('Sunucu gerekli');
-  const r=await fetch('/api/gemini-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
-  geminiStatus=await r.json();
- }catch{geminiStatus={available:false,remaining:0}}
+  const r=await fetch('/api/flux-status');if(!r.ok)throw new Error('Sunucu bulunamadı');
+  fluxStatus=await r.json();
+ }catch{fluxStatus={available:false,remaining:0}}
  updateEngineHint();
 }
 function updateEngineHint(){
- $('engineStatus').textContent=geminiStatus.available?'Tanımlı istek sınırında kalan: '+geminiStatus.remaining+' · Google hesabındaki kota ayrıca geçerlidir.':'Gemini etkin değil. Sunucu ayarlarını ve kullanım sayacını kontrol et.';
- $('engineHint').textContent=engine==='byteplus'?'Yapay zekâ çizimi seçili. Fotoğraf çizim için BytePlus’a gönderilir.':engine==='gemini'?'Gemini renk analizi seçili. Fotoğraf analiz için Google’a gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+ $('engineStatus').textContent=fluxStatus.available?'Bugün kalan deneme · 9B: '+fluxStatus.remaining9+' / 4B: '+fluxStatus.remaining4+' · Cloudflare kotası ayrıca geçerlidir.':'FLUX etkin değil veya günlük sınır doldu. Cloudflare ayarlarını kontrol et.';
+ $('engineHint').textContent=engine==='flux'?'FLUX seçili. Önce 9B, yerel sınırı dolunca 4B kullanılır. Fotoğraf Cloudflare’e gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
@@ -58,7 +58,7 @@ function intro(){
  $('introNext').onclick=()=>{stage='privacy';render();turn(1)};$('skipIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function privacy(){
- right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Gemini seçersen fotoğrafın çizim için Google’a gönderilir.</p><p>Yalnızca oluşan çizim deftere eklenir. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
+ right.innerHTML=meta('II. / Başlangıç','02')+'<h2>Fotoğrafların senin kalır.</h2><div class="rule"></div><p>Defterin bu tarayıcıda saklanır. Yerel filtreyle fotoğrafın cihazında işlenir. Gemini seçersen fotoğrafın analiz için Google’a gönderilir.</p><p>Yeni sayfalarda çizim ve fotoğrafın küçültülmüş bir kopyası saklanır. Defterini yedekleyebilir ve başka bir tarayıcıda açabilirsin.</p><div class="rule"></div><p class="hand">Bir tarih, bir çizim, bir anı.</p><div class="grow"></div><div class="page-action"><button class="textbtn" id="backIntro">Önceki</button><button class="primary" id="finishIntro">Kapağı tamamla →</button></div>';
  $('backIntro').onclick=()=>{stage='intro';render()};$('finishIntro').onclick=()=>{stage='cover';render();$('coverName').focus()};
 }
 function coverPage(){
@@ -103,33 +103,7 @@ function render(){
  $('prev').disabled=stage==='intro'||stage==='contents';$('next').disabled=stage==='cover';
  document.querySelectorAll('.sheet').forEach(e=>{e.classList.remove('fade');void e.offsetWidth;e.classList.add('fade')});
 }
-function leafCopy(el){const c=el.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));c.classList.remove('fade','mobile-hide','turn-forward','turn-back');return c}
-function place(node,el){Object.assign(node.style,{position:'absolute',left:el.offsetLeft+'px',top:el.offsetTop+'px',width:el.offsetWidth+'px',height:el.offsetHeight+'px',margin:0,overflow:'hidden'})}
-let flipping=false;
 function step(d){
- if(flipping)return;
- const book=$('book'),mobile=matchMedia('(max-width:700px)').matches,shown=()=>left.classList.contains('mobile-hide')?right:left;
- const before=mobile?shown():(d>0?right:left),other=d>0?left:right;
- const oldFront=leafCopy(before),oldStill=mobile?null:leafCopy(other),oldHtml=left.innerHTML+right.innerHTML,was=stage+idx;
- move(d);
- if(stage+idx===was&&left.innerHTML+right.innerHTML===oldHtml||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- flipping=true;
- [left,right].forEach(e=>e.classList.remove('fade'));
- const target=mobile?shown():(d>0?right:left),landing=mobile?target:other;
- const leaf=document.createElement('div');leaf.className='leaf';place(leaf,target);
- leaf.style.transformOrigin=(mobile||d>0?'left':'right')+' center';
- const front=mobile&&d<0?leafCopy(target):oldFront;front.classList.add('face');leaf.append(front);
- const extra=[leaf];
- if(!mobile){
-  const back=leafCopy(landing);back.classList.add('face','back');leaf.append(back);
-  place(oldStill,landing);oldStill.classList.add('still');extra.push(oldStill);
- }else if(d<0){oldFront.classList.add('still');place(oldFront,target);extra.push(oldFront)}
- book.append(...extra);
- const end=mobile?-120:(d>0?-180:180),frames=[{transform:'perspective(1800px) rotateY(0deg)',filter:'brightness(1)'},{filter:'brightness(.82)',offset:.5},{transform:'perspective(1800px) rotateY('+end+'deg)',filter:'brightness(1)'}];
- const a=leaf.animate(frames,{duration:800,easing:'cubic-bezier(.45,.05,.3,1)',direction:mobile&&d<0?'reverse':'normal',fill:'forwards'});
- a.onfinish=a.oncancel=()=>{extra.forEach(n=>n.remove());flipping=false};
-}
-function move(d){
  if(stage==='intro'&&d>0)stage='privacy';
  else if(stage==='privacy')stage=d>0?'cover':'intro';
  else if(stage==='cover'&&d<0)stage='privacy';
@@ -139,7 +113,7 @@ function move(d){
   else if(d>0&&idx===volume().length-1){openEditor();return}
   else idx=Math.max(0,Math.min(volume().length-1,idx+d));
  }
- render();if(stage==='cover')$('coverName').focus();
+ render();turn(d);if(stage==='cover')$('coverName').focus();
 }
 function turn(d){
  const page=matchMedia('(max-width:700px)').matches?(left.classList.contains('mobile-hide')?right:left):(d>0?right:left);
@@ -200,33 +174,24 @@ function filter(c,style){
 }
 async function generate(){
  const i=await imageFrom(photo),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);
- if(engine==='byteplus'){
-  const r=await fetch('/api/seedream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:c.toDataURL('image/jpeg',.88),style:chosen})});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok||!j.image)throw new Error((j.error||'Çizim alınamadı.')+' (Ayarlardan “Yerel filtre” seçebilirsin.)');
-  return j.image;
- }
- if(engine!=='gemini'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
- if(!geminiStatus.available)throw new Error('Gemini etkin değil. Ayarlardan çizim yöntemini kontrol et.');
- const r=await fetch('/api/gemini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,style:chosen})});
+ if(engine!=='flux'){filter(c,chosen);return c.toDataURL('image/jpeg',.91)}
+ if(!fluxStatus.available)throw new Error('FLUX etkin değil. Ayarlardan çizim yöntemini kontrol et.');
+ const small=document.createElement('canvas'),scale=Math.min(1,480/Math.max(i.width,i.height));
+ small.width=Math.max(1,Math.round(i.width*scale));small.height=Math.max(1,Math.round(i.height*scale));
+ small.getContext('2d').drawImage(i,0,0,small.width,small.height);
+ const r=await fetch('/api/flux',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:small.toDataURL('image/jpeg',.9),style:chosen,portrait:i.height>i.width})});
  const j=await r.json();await checkEngine();
- if(!r.ok||!j.settings)throw new Error(j.error||'Gemini analiz döndürmedi.');
- const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),v=im.data;
- const {saturation,contrast,warmth}=j.settings;
- for(let p=0;p<v.length;p+=4){
-  const g=.3*v[p]+.59*v[p+1]+.11*v[p+2];
-  for(let k=0;k<3;k++)v[p+k]=((g+(v[p+k]-g)*saturation)-128)*contrast+128+(k===0?warmth:k===2?-warmth:0);
- }
- x.putImageData(im,0,0);filter(c,chosen);return c.toDataURL('image/jpeg',.91)
+ if(!r.ok||!j.image)throw new Error(j.error||'FLUX görsel döndürmedi.');
+ return j.image
 }
 $('save').onclick=async()=>{
  if(!db){$('editStatus').textContent='Yerel kayıt kullanılamıyor.';return}
  if(!$('date').value||(!editing&&!photo)){$('editStatus').textContent='Tarih ve fotoğraf seç.';return}
  $('save').disabled=true;$('editStatus').textContent=editing?'Kaydediliyor…':'Çizim hazırlanıyor…';
  try{
-  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate(),upd:Date.now()};
+  const data={id:editing?.id||Date.now(),tarih:$('date').value,konu:$('subject').value.trim(),yer:$('place').value.trim(),adres:$('address').value.trim(),etiket:$('tags').value.trim(),not:$('note').value.trim(),yazi:$('writing').value,stil:editing?.stil||chosen,resim:editing?.resim||await generate(),orijinal:editing?editing.orijinal:photo};
   await req(store('readwrite').put(data));await refresh();year=data.tarih.slice(0,4);idx=volume().findIndex(e=>e.id===data.id);stage='entry';
-  $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render();syncAll()
+  $('editor').close();editing=null;setStatus('Sayfa deftere kaydedildi.');render()
  }catch(e){$('editStatus').textContent='Kaydedilemedi: '+e.message}finally{$('save').disabled=false}
 };
 $('locate').onclick=()=>{
@@ -235,7 +200,7 @@ $('locate').onclick=()=>{
  navigator.geolocation.getCurrentPosition(p=>{$('place').value=p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4);$('editStatus').textContent='Konum eklendi.'},()=>{$('editStatus').textContent='Konum izni verilmedi veya konum alınamadı.'},{timeout:8000})
 };
 $('deleteEntry').onclick=async()=>{
- try{if(!editing)return;await cloud('del',{id:editing.id});await req(store('readwrite').delete(editing.id));await refresh();idx=Math.max(0,idx-1);stage=volume().length?'entry':'contents';editing=null;$('confirm').close();setStatus('Sayfa silindi.');render()}
+ try{if(!editing)return;await req(store('readwrite').delete(editing.id));await refresh();idx=Math.max(0,idx-1);stage=volume().length?'entry':'contents';editing=null;$('confirm').close();setStatus('Sayfa silindi.');render()}
  catch(e){setStatus(e.message)}
 };
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}
@@ -243,8 +208,8 @@ $('settingsBtn').onclick=()=>{
  $('ownerSetting').value=owner;$('engine').value=engine;$('settingsStatus').textContent='';updateEngineHint();$('settings').showModal()
 };
 $('saveSettings').onclick=()=>{
- if($('engine').value==='gemini'&&!geminiStatus.available){$('settingsStatus').textContent='Gemini henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
- owner=$('ownerSetting').value.trim();put('owner',owner);if(owner)cloud('owner',{owner}).catch(e=>setStatus(e.message));engine=$('engine').value;put('engine',engine);
+ if($('engine').value==='flux'&&!fluxStatus.available){$('settingsStatus').textContent='FLUX henüz etkin değil. Sunucu ayarlarını tamamla veya yerel filtreyi seç.';return}
+ owner=$('ownerSetting').value.trim();put('owner',owner);engine=$('engine').value;put('engine',engine);
  if(!owner)stage='intro';else if(['intro','privacy','cover'].includes(stage))stage='contents';
  $('settings').close();render();setStatus('Ayarlar kaydedildi.')
 };
@@ -257,8 +222,15 @@ $('restoreFile').onchange=async e=>{
  try{
   const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:j.entries;
   if(!Array.isArray(arr)||!arr.every(s=>Number.isFinite(s.id)&&/^\d{4}-\d{2}-\d{2}$/.test(s.tarih)&&typeof s.resim==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(s.resim)))throw new Error('Geçersiz yedek dosyası.');
-  for(const s of arr)await req(store('readwrite').put(s));await refresh();
-  if(j.owner){owner=String(j.owner).slice(0,30);put('owner',owner)}
+  await refresh();
+  const additions=MurekkepMerge.additions(entries,arr);
+  if(additions.length)await new Promise((resolve,reject)=>{
+   const tx=db.transaction('s','readwrite'),s=tx.objectStore('s');
+   tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Birleştirme durdu.'));
+   for(const entry of additions)s.add(entry);
+  });
+  await refresh();
+  if(j.owner&&!owner){owner=String(j.owner).slice(0,30);put('owner',owner)}
   year=entries.at(-1)?.tarih.slice(0,4)||today().slice(0,4);stage=owner?'contents':'intro';render();$('settingsStatus').textContent='Yedek mevcut sayfalarla birleştirildi.'
  }catch(err){$('settingsStatus').textContent=err.message}
  e.target.value=''
@@ -270,55 +242,10 @@ $('shelfBtn').onclick=()=>{
  $('shelfList').querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{year=b.dataset.year;stage=owner?'contents':'intro';$('shelf').close();render()});$('shelf').showModal()
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
-async function cloud(action,body={}){
- const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
- const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(j.error||'Ortak deftere bağlanılamadı.');
- return j;
-}
-async function shrink(e){
- if(e.resim.length<700000)return e;
- const i=await imageFrom(e.resim),k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');
- c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
- return {...e,resim:c.toDataURL('image/jpeg',.82)};
-}
-let syncing=false,again=false;
-async function syncAll(){
- if(!db)return;
- if(syncing){again=true;return}
- syncing=true;
- try{
-  const {v,owner:shared}=await cloud('list');let changed=false;
-  const local=new Map((await req(store('readonly').getAll())).map(e=>[String(e.id),e]));
-  for(const [id,e] of local){
-   if(v[id]==='x'){await req(store('readwrite').delete(e.id));changed=true}
-   else if(!(id in v)||(e.upd||0)>Number(v[id]))await cloud('put',{id:e.id,entry:await shrink(e)});
-  }
-  for(const id in v){
-   if(v[id]==='x')continue;
-   const e=local.get(id);
-   if(e&&(e.upd||0)>=Number(v[id]))continue;
-   const {entry}=await cloud('get',{id});
-   if(entry){await req(store('readwrite').put(entry));changed=true}
-  }
-  if(shared&&shared!==owner){owner=shared;put('owner',owner);changed=true}
-  else if(!shared&&owner)await cloud('owner',{owner});
-  if(changed&&!document.querySelector('dialog[open]')&&stage!=='cover'){
-   await refresh();
-   if(stage==='intro'&&owner){stage='contents';year=(entries.at(-1)?.tarih||today()).slice(0,4)}
-   idx=Math.max(0,Math.min(idx,volume().length-1));
-   if(stage==='entry'&&!volume().length)stage='contents';
-   render();
-  }else if(changed)await refresh();
- }catch(e){setStatus('Eşitlenemedi: '+e.message)}
- finally{syncing=false;if(again){again=false;syncAll()}}
-}
-setInterval(()=>{if(!document.hidden)syncAll()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncAll()});
 const open=indexedDB.open('murekkep',1);
 open.onupgradeneeded=()=>open.result.createObjectStore('s',{keyPath:'id'});
 req(open).then(async d=>{
- db=d;await refresh();if(entries.length&&owner){year=entries.at(-1).tarih.slice(0,4);stage='contents'}render();syncAll()
+ db=d;await refresh();if(entries.length&&owner){year=entries.at(-1).tarih.slice(0,4);stage='contents'}render()
 }).catch(()=>{render();setStatus('Tarayıcı yerel kayda izin vermiyor. IndexedDB erişimini kontrol et.')});
 render();
 checkEngine();

@@ -45,8 +45,3 @@ dialog{border:1px solid #a58e6d;border-radius:10px;background:var(--paper);color
 .memory-type{font:14px/1.5 var(--mono)}
 .memory-actions{opacity:.8;margin-top:22px}
 @media(max-width:700px){.memory-page .art-frame img{max-height:none}.memory-subject .hand{font-size:19px}}
-
-.leaf{z-index:6;transform-style:preserve-3d;pointer-events:none;overflow:visible!important}
-.leaf>.face{position:absolute!important;inset:0;width:100%;height:100%;min-height:0!important;margin:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.leaf>.back{transform:rotateY(180deg)}
-.still{z-index:5;min-height:0!important;pointer-events:none}
