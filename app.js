@@ -36,8 +36,8 @@ async function checkEngine(){
  updateEngineHint();
 }
 function updateEngineHint(){
- $('engineStatus').textContent=fluxStatus.available?'Bugünkü yerel sınırda kalan: '+fluxStatus.remaining+' · Cloudflare kotası ayrıca geçerlidir.':'FLUX etkin değil. Cloudflare ve kullanım sayacı ayarlarını kontrol et.';
- $('engineHint').textContent=engine==='flux'?'FLUX 9B seçili. Fotoğraf çizim için Cloudflare’e gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
+ $('engineStatus').textContent=fluxStatus.available?'Bugün kalan deneme · 9B: '+fluxStatus.remaining9+' / 4B: '+fluxStatus.remaining4+' · Cloudflare kotası ayrıca geçerlidir.':'FLUX etkin değil veya günlük sınır doldu. Cloudflare ayarlarını kontrol et.';
+ $('engineHint').textContent=engine==='flux'?'FLUX seçili. Önce 9B, yerel sınırı dolunca 4B kullanılır. Fotoğraf Cloudflare’e gönderilir.':'Yerel filtre seçili. Fotoğrafın cihazında işlenir.';
 }
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 function store(mode){return db.transaction('s',mode).objectStore('s')}
@@ -222,8 +222,15 @@ $('restoreFile').onchange=async e=>{
  try{
   const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:j.entries;
   if(!Array.isArray(arr)||!arr.every(s=>Number.isFinite(s.id)&&/^\d{4}-\d{2}-\d{2}$/.test(s.tarih)&&typeof s.resim==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(s.resim)))throw new Error('Geçersiz yedek dosyası.');
-  for(const s of arr)await req(store('readwrite').put(s));await refresh();
-  if(j.owner){owner=String(j.owner).slice(0,30);put('owner',owner)}
+  await refresh();
+  const additions=MurekkepMerge.additions(entries,arr);
+  if(additions.length)await new Promise((resolve,reject)=>{
+   const tx=db.transaction('s','readwrite'),s=tx.objectStore('s');
+   tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Birleştirme durdu.'));
+   for(const entry of additions)s.add(entry);
+  });
+  await refresh();
+  if(j.owner&&!owner){owner=String(j.owner).slice(0,30);put('owner',owner)}
   year=entries.at(-1)?.tarih.slice(0,4)||today().slice(0,4);stage=owner?'contents':'intro';render();$('settingsStatus').textContent='Yedek mevcut sayfalarla birleştirildi.'
  }catch(err){$('settingsStatus').textContent=err.message}
  e.target.value=''

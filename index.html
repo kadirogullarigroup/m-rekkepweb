@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mürekkep — Anı Defteri</title>
 <link rel="stylesheet" href="style.css">
+<script src="lib/merge.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -44,9 +45,9 @@
   <div class="dialog-head"><h2>Ayarlar ve yedek</h2><button class="close" data-close="settings" aria-label="Kapat">×</button></div>
   <div class="rule"></div>
   <div class="field"><label for="ownerSetting">Kapaktaki adın</label><input id="ownerSetting" maxlength="30"></div>
-  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="flux">Cloudflare FLUX 9B</option></select></div>
+  <div class="field"><label for="engine">Çizim yöntemi</label><select id="engine"><option value="local">Yerel filtre</option><option value="flux">Cloudflare FLUX 9B + 4B</option></select></div>
   <p class="hint" id="engineStatus">FLUX bağlantısı kontrol ediliyor.</p>
-  <p class="hint">FLUX seçilirse fotoğrafın çizim için Cloudflare’e gönderilir. Günlük yerel sınır 5 denemedir. Cloudflare ücretsiz planda kal.</p>
+  <p class="hint">Fotoğraf çizim için Cloudflare’e gönderilir. Günlük yerel sınır 5 adet 9B ve ardından 26 adet 4B denemesidir. İki model aynı Cloudflare kotasını paylaşır. Free planda kal.</p>
   <div class="rule"></div>
   <div class="dialog-actions"><button class="secondary" id="backup">Yedek indir</button><button class="secondary" id="restore">Yedek yükle</button><input id="restoreFile" type="file" accept=".json,application/json" hidden><button class="primary" id="saveSettings">Kaydet</button></div>
   <p class="hint" id="settingsStatus" role="status"></p>
