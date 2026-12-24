@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Mürekkep — Yönetici</title>
+<style>
+:root{--paper:#e9edf2;--page:#fff;--ink:#1d2b53;--red:#a63a32}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,serif;padding:24px 14px}
+main{max-width:420px;margin:auto;background:var(--page);border-left:6px double var(--red);padding:24px}
+h1{margin:0 0 16px;font-size:1.5rem}
+label{display:block;margin:12px 0}
+input{display:block;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--ink);font:inherit}
+button{font:inherit;padding:10px 16px;margin:8px 8px 0 0;background:var(--ink);color:#fff;border:1px solid var(--ink);cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}
+[hidden]{display:none!important}
+#msg{color:var(--red)}
+a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Yönetici paneli</h1>
+<form id="login">
+  <label>Kullanıcı adı<input id="user" autocomplete="username" required></label>
+  <label>Şifre<input id="pass" type="password" autocomplete="current-password" required></label>
+  <button>Giriş yap</button><button type="button" class="alt" id="forgot">Şifremi unuttum</button>
+</form>
+<form id="reset" hidden>
+  <label>Yeni şifre<input id="newpass" type="password" autocomplete="new-password" minlength="6" required></label>
+  <button>Şifreyi kaydet</button>
+</form>
+<section id="panel" hidden>
+  <p id="info"></p>
+  <p>Ana sayfada Ayarlar → “Yedek indir” ile aldığın dosyayı burada sunucuya kaydet. Geri almak için indirip “Yedek yükle” ile aç.</p>
+  <label>Yedek dosyası<input id="file" type="file" accept=".json,application/json"></label>
+  <button id="save">Sunucuya kaydet</button><button class="alt" id="down">Sunucudan indir</button><button class="alt" id="out">Çıkış yap</button>
+</section>
+<p id="msg" role="status"></p>
+<a href="./">Deftere dön</a>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let token=new URLSearchParams(location.hash.slice(1)).get('reset');
+const say=t=>$('msg').textContent=t;
+async function api(action,body={}){
+  const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||'Bağlantı hatası.');e.status=r.status;throw e}
+  return j;
+}
+const run=fn=>async e=>{e?.preventDefault();say('Bekle…');try{await fn()}catch(x){say(x.message);if(x.status===401&&!$('panel').hidden)view('login')}};
+const view=v=>['login','reset','panel'].forEach(x=>$(x).hidden=x!==v);
+let info=null;
+async function open(){
+  info=(await api('info')).info;view('panel');
+  $('info').textContent=info?`Son yedek: ${new Date(info.date).toLocaleString('tr')} (${(info.size/1048576).toFixed(1)} MB)`:'Sunucuda henüz yedek yok.';
+  say('');
+}
+$('login').onsubmit=run(async()=>{await api('login',{user:$('user').value,password:$('pass').value});$('pass').value='';await open()});
+$('forgot').onclick=run(async()=>{
+  if(!$('user').value)return say('Önce kullanıcı adını yaz.');
+  await api('forgot',{user:$('user').value});say('Kullanıcı adı doğruysa sıfırlama e-postası gönderildi. Spam klasörüne de bak.');
+});
+$('reset').onsubmit=run(async()=>{await api('reset',{token,password:$('newpass').value});history.replaceState(null,'','admin.html');view('login');say('Şifre değişti. Giriş yapabilirsin.')});
+$('save').onclick=run(async()=>{
+  const f=$('file').files[0];if(!f)return say('Önce yedek dosyasını seç.');
+  const raw=await f.text();JSON.parse(raw);
+  const text=raw.replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')); // emoji parça sınırında bozulmasın
+  const N=300000,total=Math.ceil(text.length/N);
+  for(let i=0,p=0;i<total;i++){
+    say(`Yükleniyor ${i+1}/${total}`);
+    await api('put',{i,data:text.slice(p,p+=N)});
+  }
+  await api('commit',{total,size:f.size});await open();say('Yedek sunucuya kaydedildi.');
+});
+$('down').onclick=run(async()=>{
+  if(!info)return say('Sunucuda yedek yok.');
+  const parts=[];
+  for(let i=0;i<info.total;i++){say(`İndiriliyor ${i+1}/${info.total}`);parts.push((await api('get',{i})).data)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([parts.join('')],{type:'application/json'}));a.download='murekkep-yedek.json';a.click();say('İndirildi.');
+});
+$('out').onclick=run(async()=>{await api('logout');view('login');say('Çıkış yapıldı.')});
+if(token)view('reset');else open().catch(()=>{});
+</script>
+</body>
+</html>
