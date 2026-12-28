@@ -1,5 +1,5 @@
 // Giriş yapmayana sayfa, dosya ve API gönderilmez (giriş ekranı hariç).
-const OPEN = ['/admin', '/admin.html', '/api/admin', '/favicon.ico'];
+const OPEN = ['/admin', '/admin.html', '/api/admin', '/favicon.ico', '/sw.js', '/manifest.webmanifest', '/icon.png', '/api/remind'];
 const enc = new TextEncoder();
 
 async function valid(req) {

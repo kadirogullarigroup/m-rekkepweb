@@ -112,6 +112,7 @@ function step(d){
  const before=mobile?shown():(d>0?right:left),other=d>0?left:right;
  const oldFront=leafCopy(before),oldStill=mobile?null:leafCopy(other),oldHtml=left.innerHTML+right.innerHTML,was=stage+idx;
  move(d);
+ if(stage+idx!==was)pageSound();
  if(stage+idx===was&&left.innerHTML+right.innerHTML===oldHtml||document.querySelector('dialog[open]')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  flipping=true;
  [left,right].forEach(e=>e.classList.remove('fade'));
