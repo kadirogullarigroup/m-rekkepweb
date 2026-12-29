@@ -9,9 +9,9 @@ $('brandSeal').innerHTML=icon('book');
 $('shelfBtn').innerHTML=icon('book')+'<span>Defter rafı</span>';
 $('settingsBtn').innerHTML=icon('settings')+'<span>Ayarlar</span>';
 $('uploadIcon').innerHTML=icon('photo');
-const styles=[{id:'baski',name:'Mürekkep baskı'},{id:'kalem',name:'Saha kalemi'},{id:'gogh',name:'Van Gogh'},{id:'sanguin',name:'Michelangelo'}];
+const styles=[{id:'baski',name:'Mürekkep baskı'},{id:'kalem',name:'Saha kalemi'},{id:'gogh',name:'Van Gogh'},{id:'sanguin',name:'Michelangelo'},{id:'suluboya',name:'Suluboya'},{id:'karakalem',name:'Karakalem'}];
 function sample(id){
- const col={baski:['#e9dfc9','#34445d','#933b34'],kalem:['#eee7d6','#68786d','#82654c'],gogh:['#e0c891','#315d81','#b47e29'],sanguin:['#ead8b8','#9d5d42','#9d5d42']}[id]||['#e9dfc9','#34445d','#933b34'];
+ const col={baski:['#e9dfc9','#34445d','#933b34'],kalem:['#eee7d6','#68786d','#82654c'],gogh:['#e0c891','#315d81','#b47e29'],sanguin:['#ead8b8','#9d5d42','#9d5d42'],suluboya:['#f3eee2','#4f8fa8','#c9705f'],karakalem:['#e8e5de','#3b3b3b','#1f1f1f']}[id]||['#e9dfc9','#34445d','#933b34'];
  let waves='',sky='';
  for(let i=0;i<8;i++)waves+='<path d="M0 '+(48+i*4)+' Q20 '+(43+i*4)+' 39 '+(48+i*4)+' T80 '+(48+i*4)+'" opacity=".65"/>';
  for(let i=0;i<5;i++)sky+='<path d="M'+(5+i*2)+' '+(12+i*5)+' q12 -8 23 0 t22 -2" opacity=".6"/>';
@@ -191,10 +191,13 @@ function filter(c,style){
   }return
  }
  const out=x.createImageData(w,h);
+ const avg=(i,y,k)=>{let t=0;for(const[dx,dy]of[[0,0],[-5,-3],[5,3],[-3,5],[3,-5]])t+=v[(Math.max(0,Math.min(h-1,y+dy))*w+Math.max(0,Math.min(w-1,i+dx)))*4+k];return t/5};
  for(let y=0;y<h;y++)for(let i=0;i<w;i++){
   const p=(y*w+i)*4,g=gray(p),edge=Math.min(1,((i<w-1?Math.abs(g-gray(p+4)):0)+(y<h-1?Math.abs(g-gray(p+w*4)):0))/45);let rgb;
   if(style==='baski'){const hatch=g<60||(g<110&&(i+y)%5<2)||(g<165&&(i-y+h)%8<1);rgb=edge>.55||hatch?[43,38,42]:[245,236,215]}
   else if(style==='sanguin'){const t=Math.min(1,(1-g/255)*.75+edge*.5)*(.8+Math.random()*.3);rgb=[235-t*110,218-t*160,190-t*140]}
+  else if(style==='suluboya'){const paper=Math.random()*14-7;rgb=[0,1,2].map(k=>(Math.round(avg(i,y,k)/36)*36*.75+255*.25+paper)*(1-edge*.2))}
+  else if(style==='karakalem'){const t=Math.max(0,Math.min(255,g*1.1+Math.random()*50-25-edge*160));rgb=[t,t,t*.97]}
   else{const grain=Math.random()*32-8;rgb=[0,1,2].map(k=>(v[p+k]*.65+255*.35+grain)*(1-edge*.55))}
   out.data.set([...rgb,255],p)
  }x.putImageData(out,0,0)

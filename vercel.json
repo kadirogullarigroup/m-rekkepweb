@@ -9,5 +9,11 @@
     "api/seedream.js": {
       "maxDuration": 120
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/remind",
+      "schedule": "0 19 * * *"
+    }
+  ]
 }

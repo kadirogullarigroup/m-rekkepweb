@@ -10,8 +10,11 @@ const MESSAGES = [
   'Defterin bu akşam seni bekliyor.'
 ];
 export default async function handler(req, res) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Yetkisiz.' });
+  // Şifre yerine: yalnızca İstanbul saatiyle 22:00-22:59 arasında ve günde bir kez gönderir.
+  const now = new Date(Date.now() + 3 * 3600000);
+  if (now.getUTCHours() !== 22) return res.status(200).json({ skipped: 'saat uygun değil' });
+  if (!await redis('SET', `mk:remind:${now.toISOString().slice(0, 10)}`, '1', 'NX', 'EX', '172800'))
+    return res.status(200).json({ skipped: 'bugün gönderildi' });
   const { publicKey, privateKey } = await keys();
   webpush.setVapidDetails('https://murekkep-ten.vercel.app', publicKey, privateKey);
   const body = MESSAGES[Math.floor(Date.now() / 86400000) % MESSAGES.length];

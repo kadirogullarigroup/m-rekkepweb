@@ -21,7 +21,9 @@ const prompts={
  baski:'a hand-pulled letterpress ink print, fine dark linework, cross-hatching on warm cream paper',
  kalem:'a colored-pencil field sketch, visible pencil strokes and subtle paper grain',
  gogh:'an oil painting in the manner of Vincent van Gogh, expressive swirling brushstrokes, rich blue and ochre colors, textured impasto',
- sanguin:'an Italian Renaissance red-chalk study on aged paper, delicate hatching'
+ sanguin:'an Italian Renaissance red-chalk study on aged paper, delicate hatching',
+ suluboya:'a soft watercolor painting on cold-pressed paper, translucent washes, gently bleeding edges and light pastel colors',
+ karakalem:'a black and white charcoal drawing on textured paper, expressive strokes and soft smudged shading'
 };
 async function readBody(req){
  let size=0;const chunks=[];
